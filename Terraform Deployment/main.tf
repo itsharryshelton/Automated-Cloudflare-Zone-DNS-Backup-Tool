@@ -171,6 +171,58 @@ moved {
 }
 
 # ==========================================
+# FAILED JOB ALERT
+# ==========================================
+# The runbook ends its job as "Failed" when the run could not start (firewall, Key Vault) or when any
+# customer or domain was not backed up. Those failures cannot always reach the Logic App, so this alert
+# emails var.alert_to_address straight from Azure Monitor whenever a job of this runbook fails.
+
+resource "azurerm_monitor_action_group" "backup_failed" {
+  name                = "ag-cf-backup-failed"
+  resource_group_name = azurerm_resource_group.south.name
+  short_name          = "cfbackup"
+
+  email_receiver {
+    name          = "backup-alerts"
+    email_address = var.alert_to_address
+  }
+}
+
+resource "azurerm_monitor_metric_alert" "backup_job_failed" {
+  name                = "alert-cf-backup-job-failed"
+  resource_group_name = azurerm_resource_group.south.name
+  scopes              = [azurerm_automation_account.aa.id]
+  description         = "A Backup-CloudflareDNS job failed. Open the job in the Automation Account to see which customers or domains were not backed up."
+  severity            = 1
+  frequency           = "PT5M"
+  window_size         = "PT15M"
+
+  criteria {
+    metric_namespace = "Microsoft.Automation/automationAccounts"
+    metric_name      = "TotalJob"
+    aggregation      = "Total"
+    operator         = "GreaterThan"
+    threshold        = 0
+
+    dimension {
+      name     = "Runbook"
+      operator = "Include"
+      values   = [azurerm_automation_runbook.cf_backup.name]
+    }
+
+    dimension {
+      name     = "Status"
+      operator = "Include"
+      values   = ["Failed"]
+    }
+  }
+
+  action {
+    action_group_id = azurerm_monitor_action_group.backup_failed.id
+  }
+}
+
+# ==========================================
 # RBAC ROLE ASSIGNMENTS FOR THE AA MANAGED IDENTITY and DEPLOYERS
 # ==========================================
 

@@ -18,6 +18,7 @@ This is a terraform deployment for this Cloudflare backup tool to speed up, it u
 * **Azure Automation Account:** Runs serverless scripts using a System-Assigned Managed Identity.
 * **PowerShell 7.6 Runtime Environment:** Pins the whole `Az` meta-package (via the `az_version` variable - Az 14.0.0+ / Az.Accounts 5.x) so `Az.Accounts`, `Az.KeyVault` and `Az.Storage` all load from the same major version. Replaces the older per-module import + version pin. Az 14.0.0+ is required because `Get-AzAccessToken` returns a `SecureString` from that version onward, which the script handles.
 * **PowerShell 7.6 Runbook:** Bound to the Runtime Environment above; executes the local `Backup-CloudflareDNS.ps1` script to process the backups, drift detection and alerting.
+* **Failed Job Alert:** An Azure Monitor metric alert and action group that email `alert_to_address` whenever a job of the runbook fails. The runbook fails its job when the run could not start or when any customer or domain was not backed up.
 
 **IAM / RBAC Security**
 The Automation Account's Managed Identity is strictly scoped with the following permissions:
